@@ -249,7 +249,6 @@ if os.path.isdir(args.resume) or _as_bool(args.resume):
 
 print(f"[{args.method.upper()}] Training...")
 trainer.train(resume_from_checkpoint=resume_arg)
-# --- Force metrics + errors ---
 print("[EVAL] Forcing EM/F1 computation...")
 
 timing = trainer.evaluate()
@@ -283,23 +282,4 @@ trainer.save_model(args.out)
 res = trainer.evaluate()
 print("[RESULT]", res)
 
-with open(os.path.join(args.out, "metrics.json"), "w") as f:
-    json.dump(res, f, indent=2)
 
-# Errors CSV
-if args.dump_errors and args.dump_errors > 0:
-    preds = trainer.predict(enc_eval)
-    start_logits, end_logits = preds.predictions
-    best = best_text_predictions_from_logits(start_logits, end_logits, enc_eval, id2ctx)
-    id2q = {ex["id"]: ex["question"] for ex in ds["validation"]}
-    rows = []
-    for eid, (score, pred_text) in best.items():
-        gold = id2gold.get(eid, {"text":[""]})["text"][0]
-        q = id2q.get(eid, "")
-        em = int(pred_text.strip().lower() == gold.strip().lower())
-        rows.append({"id":eid, "em":em, "score":score, "question":q, "gold":gold, "pred":pred_text})
-    rows.sort(key=lambda r: (r["em"], r["score"]))
-    out_csv = args.errors_out if args.errors_out else os.path.join(args.out, "errors.csv")
-    import pandas as pd
-    pd.DataFrame(rows[:args.dump_errors]).to_csv(out_csv, index=False, encoding="utf-8")
-    print(f"[INFO] wrote {min(args.dump_errors, len(rows))} errors to {out_csv}")
